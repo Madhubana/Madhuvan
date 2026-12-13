@@ -81,7 +81,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:20px 12px 100px
 </head>
 <body>
 <div id="app"></div><div id="toast" role="status"></div><div id="lbx"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ============ CONFIGURATION: paste your own values (anon key is public by design; RLS protects data) ============ */
 const CFG={url:'https://mobrfiwnztkxrdndvxtf.supabase.co',key:'sb_publishable_E_ET62jGqdKm3L8iKr-KnA_4_kFZUeW'};
@@ -253,8 +253,12 @@ async function upZ(id,f){const {error}=await sb.from('delivery_zones').update(f)
 async function newZ(){const n=prompt('एरिया का नाम?');if(!n)return;const {error}=await sb.from('delivery_zones').insert({name:n});if(error)return toast(error.message);adminZones()}
 async function shopSet(f){const {error}=await sb.from('shop_settings').update(f).eq('id',1);if(!error)Object.assign(SET,f);toast(error?'Save नहीं हुआ':'✔ Saved')}
 async function shopOpen(v){const {error}=await sb.from('shop_settings').update({delivery_open:v}).eq('id',1);if(!error)SET.delivery_open=v;toast(error?'Save नहीं हुआ':'✔ Saved')}
+async function adminStaff(){const {data}=await sb.rpc('list_staff');
+ $('#adm').innerHTML=`<div class="box"><h3>Staff / Admin जोड़ें</h3><p class="muted">पहले उस व्यक्ति को साइट पर Register करना होगा।</p><label for="se">Email</label><input id="se" type="email"><label for="sr">Role</label><select id="sr"><option value="staff">Staff (ऑर्डर और स्टॉक)</option><option value="admin">Admin (पूरा access)</option></select><br><br><button class="btn n" onclick="addStaff()">जोड़ें</button></div>`+(data||[]).map(s=>`<div class="box"><div class="row"><span>${esc(s.email)}<br><span class="muted">${esc(s.role)}${s.active?'':' · बंद'}</span></span>${s.user_id==user.id?'':`<button class="btn o" style="width:auto" onclick="staffOn('${s.user_id}',${!s.active})">${s.active?'बंद करें':'चालू करें'}</button>`}</div></div>`).join('')}
+async function addStaff(){const {error}=await sb.rpc('add_staff',{p_email:$('#se').value,p_role:$('#sr').value});toast(error?error.message:'✔ जोड़ा गया');if(!error)adminStaff()}
+async function staffOn(id,v){const {error}=await sb.rpc('set_staff_active',{p_user:id,p_active:v});toast(error?error.message:'✔ Saved');adminStaff()}
 function adminV(){if(!role)return'<div class="box"><p>यह पेज सिर्फ़ Admin / Staff के लिए है।</p></div>';
- return`<div class="tabs">${[['orders','📦 ऑर्डर'],['prod','🛒 प्रोडक्ट & स्टॉक'],['zone','🚚 डिलीवरी']].map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="tab='${t[0]}';go('admin')">${t[1]}</button>`).join('')}</div><div id="adm"></div>`}
+ return`<div class="tabs">${[['orders','📦 ऑर्डर'],['prod','🛒 प्रोडक्ट & स्टॉक'],['zone','🚚 डिलीवरी']].concat(role=='admin'?[['staff','👥 Staff']]:[]).map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="tab='${t[0]}';go('admin')">${t[1]}</button>`).join('')}</div><div id="adm"></div>`}
 
 /* ---------- Router ---------- */
 async function go(v){pvx();view=v;if(v!='orders')msg='';window.scrollTo(0,0);
@@ -262,7 +266,7 @@ async function go(v){pvx();view=v;if(v!='orders')msg='';window.scrollTo(0,0);
  head();bar();
  if(v=='shop')drawGrid();
  if(v=='orders'||v=='admin'){await loadOrders()}
- if(v=='admin'&&role){if(tab=='orders')$('#adm').innerHTML=adminOrders();else if(tab=='prod')adminProducts();else adminZones()}}
+ if(v=='admin'&&role){if(tab=='orders')$('#adm').innerHTML=adminOrders();else if(tab=='prod')adminProducts();else if(tab=='zone')adminZones();else adminStaff()}}
 (async()=>{
  const t=localStorage.md_theme;if(t)document.documentElement.dataset.theme=t;
  $('#app').innerHTML='<header id="hd"></header><main id="mn"></main><div id="cb"></div><footer id="ft"></footer>';

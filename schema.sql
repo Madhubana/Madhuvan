@@ -8,7 +8,7 @@ create table customers(id uuid primary key default gen_random_uuid(), user_id uu
 create table categories(id text primary key, name text not null, name_hi text, sort int default 0, active boolean default true);
 create table products(id text primary key, name text not null, category_id text references categories on update cascade, unit text not null default 'pc' check(unit in('pc','kg')), price numeric(10,2) not null check(price>=0), image_url text, available boolean default true, sort int default 0, created_at timestamptz default now());
 create table inventory(product_id text primary key references products on delete cascade on update cascade, track boolean default false, stock numeric default 0 check(stock>=0), low_stock_at numeric default 5);
-create table shop_settings(id int primary key default 1 check(id=1), name text, address text, whatsapp text, phone text, hours text, delivery_open boolean default true, delivery_note text);
+create table shop_settings(id int primary key default 1 check(id=1), name text, address text, whatsapp text, phone text, hours text, delivery_open boolean default true, delivery_note text, free_delivery_above numeric(10,2) default 249);
 create table delivery_zones(id uuid primary key default gen_random_uuid(), name text not null, charge numeric(10,2) default 0 check(charge>=0), min_order numeric(10,2) default 0 check(min_order>=0), enabled boolean default true, instructions text);
 create table orders(id text primary key, user_id uuid not null references auth.users, name text not null, phone text not null, address text not null, zone_id uuid references delivery_zones, notes text,
   subtotal numeric(10,2) not null, delivery_charge numeric(10,2) not null default 0, total numeric(10,2) not null,
@@ -41,7 +41,7 @@ begin
   select * into s from shop_settings where id=1; if s.delivery_open is false then raise exception 'Orders are currently closed'; end if;
   if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 or jsonb_array_length(p_items)>50 then raise exception 'Cart is empty'; end if;
   select * into z from delivery_zones where id=p_zone and enabled; if not found then raise exception 'Delivery not available in this area'; end if;
-  v_id:='MD'||upper(substr(encode(gen_random_bytes(5),'hex'),1,8));
+  v_id:='MD'||upper(substr(md5(gen_random_uuid()::text),1,8));
   insert into orders(id,user_id,name,phone,address,zone_id,notes,subtotal,delivery_charge,total) values(v_id,auth.uid(),trim(p_name),p_phone,trim(p_address),z.id,left(p_notes,300),0,0,0);
   for it in select * from jsonb_array_elements(p_items) loop
     q:=(it->>'qty')::numeric; select * into pr from products where id=it->>'id' and available;
@@ -51,9 +51,10 @@ begin
     insert into order_items(order_id,product_id,name,unit_price,qty) values(v_id,pr.id,pr.name,pr.price,q); v_sub:=v_sub+pr.price*q;
   end loop;
   if v_sub<z.min_order then raise exception 'Minimum order for this area is Rs %',z.min_order; end if;
-  update orders set subtotal=v_sub,delivery_charge=z.charge,total=v_sub+z.charge where id=v_id;
+  v_ch:=case when v_sub>=coalesce(s.free_delivery_above,249) then 0 else z.charge end;
+  update orders set subtotal=v_sub,delivery_charge=v_ch,total=v_sub+v_ch where id=v_id;
   update customers set name=trim(p_name),phone=p_phone,address=trim(p_address) where user_id=auth.uid();
-  insert into notifications(order_id,audience,channel,event,message) values(v_id,'staff','web','new_order','New order '||v_id||' - Rs '||(v_sub+z.charge)),(v_id,'staff','whatsapp','new_order','New order '||v_id);
+  insert into notifications(order_id,audience,channel,event,message) values(v_id,'staff','web','new_order','New order '||v_id||' - Rs '||(v_sub+v_ch)),(v_id,'staff','whatsapp','new_order','New order '||v_id);
   insert into notifications(order_id,user_id,audience,channel,event,message) values(v_id,auth.uid(),'customer','web','Order Placed','Order '||v_id||' received. Pay cash on delivery.');
   return v_id; end $$;
 revoke all on function place_order from public, anon; grant execute on function place_order to authenticated;
@@ -110,7 +111,7 @@ create policy s_img_w on storage.objects for all using(bucket_id='product-images
 
 -- ===== Seed: from your products.json (names & prices unchanged) =====
 insert into shop_settings(id,name,address,whatsapp,phone) values(1,'Madhuvan Dairy & Ice Cream','Deepnagar Market, Mirzapur, Uttar Pradesh - 231309','919194122727','9194122727');
-insert into delivery_zones(name,charge,min_order) values('Deepnagar Market (edit me)',0,0);
+insert into delivery_zones(name,charge,min_order) values('Deepnagar Market (edit me)',50,0);
 insert into categories(id,name,name_hi,sort) values('ice','Ice Cream','आइसक्रीम',1),('dairy','Dairy Products','डेयरी',2),('paneer','Fresh Paneer','ताज़ा पनीर',3),('matar','Fresh Matar','ताज़ा मटर',4),('water','Packaged Water','पानी',5),('drink','Cold Drinks','कोल्ड ड्रिंक',6),('tea','Tea','चाय',7);
 insert into products(id,name,category_id,unit,price,sort) values
 ('p1','Ice Cream ₹5','ice','pc',5,1),('p2','Ice Cream ₹10','ice','pc',10,2),('p3','Ice Cream ₹25','ice','pc',25,3),('p4','Ice Cream ₹30','ice','pc',30,4),('p5','Ice Cream ₹35','ice','pc',35,5),('p6','Ice Cream ₹50','ice','pc',50,6),('p7','Ice Cream ₹60','ice','pc',60,7),('p8','Family Pack Ice Cream','ice','pc',550,8),
