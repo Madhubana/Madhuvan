@@ -94,7 +94,7 @@ const EM={ice:'🍦',dairy:'🧀',paneer:'🧀',matar:'🫛',water:'💧',drink:
 const rs=n=>'₹'+Number(n).toLocaleString('en-IN');
 let P=[],C=[],Z=[],INV={},SET={name:'Madhuvan Dairy & Ice Cream',whatsapp:'919194122727',phone:'9194122727',address:'Deepnagar Market, Mirzapur - 231309'},
  cart=JSON.parse(localStorage.getItem('md_cart')||'{}'),user=null,role=null,cat='all',q='',view='shop',tab='orders',OR=[],pend=0,msg='';
-function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',3200)}
+function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',5500)}
 const step=p=>p.unit=='kg'?.5:1,unitL=p=>p.unit=='kg'?'/kg':'/pc';
 const pf=id=>P.find(p=>p.id==id);
 let LB=null;
@@ -137,7 +137,7 @@ function subscribe(){
  }).subscribe()
 }
 async function loadOrders(){
- if(!user)return;
+ if(!user){if(LIVE){OR=[];for(const g of GO){const o=await trackOne(g.id,g.phone);if(o)OR.push(o)}if(view=='orders')$('#ol').innerHTML=ordersList()}return}
  let r=sb.from('orders').select('*,order_items(*)').order('created_at',{ascending:false}).limit(500);
  if(view=='orders'||!role)r=r.eq('user_id',user.id);
  const {data}=await r;OR=data||[];pend=OR.filter(o=>o.status=='Order Placed').length;
@@ -185,7 +185,7 @@ function cartV(){
  ${LIVE?`<label for="cz">डिलीवरी एरिया</label><select id="cz" onchange="cartV.z=this.value;keep();go('cart')">${Z.map(x=>`<option value="${x.id}" ${x.id==(z&&z.id)?'selected':''}>${esc(x.name)} — ${rs(FREE())}+ पर डिलीवरी फ्री, नहीं तो ${rs(x.charge)}${Number(x.min_order)?' (min '+rs(x.min_order)+')':''}</option>`).join('')}</select>${z&&z.instructions?`<p class="muted">${esc(z.instructions)}</p>`:''}`:''}
  <label for="cx">निर्देश (optional)</label><input id="cx" maxlength="300" value="${esc(cartV.x||'')}">
  <p class="notice"><b>भुगतान: Cash on Delivery।</b> सामान मिलने पर कैश दें। ऑनलाइन पेमेंट नहीं लिया जाता।</p>
- ${LIVE&&!user?'<p class="muted">ऑर्डर के लिए पहले Login / Register करें।</p><button class="btn n" onclick="go(\'login\')">Login / Register</button>':`<button class="btn g" id="pb" onclick="place()">ऑर्डर करें (COD)</button>`}</div>`}
+ <button class="btn g" id="pb" onclick="place()">ऑर्डर करें (COD)</button></div>`}
 function keep(){cartV.n=$('#cn').value;cartV.p=$('#cp').value;cartV.a=$('#ca').value;cartV.x=$('#cx').value}
 async function place(){
  keep();const n=cartV.n.trim(),p=cartV.p.trim(),a=cartV.a.trim();
@@ -193,31 +193,43 @@ async function place(){
  const items=Object.keys(cart).filter(pf).map(id=>({id,qty:cart[id]}));
  if(!LIVE){const t=`नया ऑर्डर — ${SET.name}\n`+items.map(i=>`${pf(i.id).name} × ${i.qty} = ${rs(pf(i.id).price*i.qty)}`).join('\n')+`\nDelivery: ${dc(sub())?rs(dc(sub())):'FREE'}\nकुल: ${rs(sub()+dc(sub()))} (Cash on Delivery)\nनाम: ${n}\nमोबाइल: ${p}\nपता: ${a}`;window.open('https://wa.me/'+SET.whatsapp+'?text='+encodeURIComponent(t),'_blank');return}
  const b=$('#pb');b.disabled=true;b.textContent='ऑर्डर हो रहा है…';
- const {data,error}=await sb.rpc('place_order',{p_name:n,p_phone:p,p_address:a,p_zone:(Z.find(x=>x.id==cartV.z)||Z[0]||{}).id,p_items:items,p_notes:cartV.x||null});
+ const {data,error}=await sb.rpc(user?'place_order':'place_order_guest',{p_name:n,p_phone:p,p_address:a,p_zone:(Z.find(x=>x.id==cartV.z)||Z[0]||{}).id,p_items:items,p_notes:cartV.x||null});
  if(error){b.disabled=false;b.textContent='ऑर्डर करें (COD)';return toast(error.message.replace(/^.*?:\s*/,'')||'ऑर्डर नहीं हो पाया, दोबारा कोशिश करें')}
- cart={};save();cartV.x='';msg=data;go('orders')}
+ cart={};save();cartV.x='';msg=data;if(!user)saveGo(data,p);go('orders')}
 cartV.n=cartV.p=cartV.a=cartV.x='';
 function stepper(o){if(o.status=='Cancelled')return'<p style="color:#b3372f"><b>ऑर्डर रद्द हो गया।</b> दुकान से संपर्क करें।</p>';
  const i=ST.indexOf(o.status);return`<div class="steps">${ST.slice(0,6).map((s,k)=>`<div class="${k<=i?'d':''}"><i></i>${HI[s]}</div>`).join('')}</div>`}
-function ordersList(){
- if(!user)return'<div class="box"><p>ऑर्डर देखने के लिए Login करें।</p><button class="btn n" onclick="go(\'login\')">Login</button></div>';
+function ordersList(){return ordersBody()+(user?'':trackForm())}
+function ordersBody(){
  if(!OR.length)return'<div class="box"><p class="muted">अभी कोई ऑर्डर नहीं। पहला ऑर्डर करके देखें।</p><button class="btn" onclick="go(\'shop\')">प्रोडक्ट देखें</button></div>';
  return OR.map(o=>`<div class="box"><div class="row"><b>${esc(o.id)}</b><span class="badge">${HI[o.status]}</span></div>${stepper(o)}<p class="muted">${(o.order_items||[]).map(i=>esc(i.name)+' × '+i.qty).join(', ')}</p><div class="row"><span class="muted">${new Date(o.created_at).toLocaleString('hi-IN')} · COD</span><b>${rs(o.total)}</b></div></div>`).join('')}
-function ordersV(){return`<h2 style="margin-top:14px">मेरे ऑर्डर</h2>${msg?`<div class="box" style="border-color:var(--gr)"><h3>✅ ऑर्डर हो गया</h3><p>Order ID: <b>${esc(msg)}</b><br>सामान मिलने पर Cash दें। नीचे status अपने-आप अपडेट होता रहेगा।</p></div>`:''}<div id="ol">${ordersList()}</div>`}
+let GO=[];try{GO=JSON.parse(localStorage.getItem('md_go')||'[]')}catch(e){}
+function saveGo(id,phone){GO=[{id,phone}].concat(GO.filter(x=>x.id!=id)).slice(0,10);localStorage.setItem('md_go',JSON.stringify(GO))}
+async function trackOne(id,phone){const r=await sb.rpc('track_order',{p_order_id:id,p_phone:phone});return r.data}
+function trackForm(){return`<div class="box"><h3>ऑर्डर ट्रैक करें</h3><label for="tm">मोबाइल नंबर</label><input id="tm" type="tel" inputmode="numeric" maxlength="10"><label for="ti">Order ID (जैसे MD1A2B3C4D)</label><input id="ti" maxlength="12" style="text-transform:uppercase"><br><br><button class="btn n" onclick="trackBtn()">ट्रैक करें</button></div>`}
+async function trackBtn(){const m=$('#tm').value.trim(),i=$('#ti').value.trim().toUpperCase();if(!MOB.test(m)||i.length<6)return toast('सही मोबाइल नंबर और Order ID डालें');const o=await trackOne(i,m);if(!o)return toast('इस नंबर और Order ID का ऑर्डर नहीं मिला');saveGo(i,m);loadOrders()}
+setInterval(()=>{if(LIVE&&view=='orders'&&!user&&GO.length)loadOrders()},20000);
+function ordersV(){return`<h2 style="margin-top:14px">मेरे ऑर्डर</h2>${msg?`<div class="box" style="border-color:var(--gr)"><h3>✅ ऑर्डर हो गया</h3><p>Order ID: <b>${esc(msg)}</b><br>सामान मिलने पर Cash दें। Order ID और अपना मोबाइल नंबर सुरक्षित रखें — इन्हीं से ऑर्डर ट्रैक होता है। नीचे status अपने-आप अपडेट होता रहेगा।</p></div>`:''}<div id="ol">${ordersList()}</div>`}
 function loginV(){
  if(!LIVE)return'<div class="box"><p>Login तब चालू होगा जब Supabase जुड़ जाएगा।</p></div>';
- if(user)return`<div class="box"><h3>आप Login हैं</h3><p class="muted">${esc(user.email)}${role?' · '+role:''}</p><br><button class="btn n" onclick="out()">Logout</button></div>`;
- return`<div class="box"><h3>Login / Register</h3><label for="le">Email</label><input id="le" type="email" autocomplete="email"><label for="lp">Password (8+ अक्षर)</label><input id="lp" type="password" autocomplete="current-password">
- <div id="rg" hidden><label for="ln">नाम</label><input id="ln"><label for="lm">मोबाइल</label><input id="lm" type="tel" maxlength="10"></div><br>
- <button class="btn n" onclick="auth(0)">Login</button><br><br><button class="btn o" onclick="$('#rg').hidden=false;auth(1)">नया खाता बनाएँ</button></div>`}
+ if(user)return`<div class="box"><h3>आप Login हैं</h3><p class="muted">${esc((user.user_metadata&&user.user_metadata.phone)||user.email)}${role?' · '+role:''}</p><br><button class="btn n" onclick="out()">Logout</button></div>`;
+ return`<div class="box"><h3>Login / नया खाता</h3><label for="le">मोबाइल नंबर (Admin/Staff: Email)</label><input id="le" autocomplete="username" maxlength="80"><label for="lp">Password (8+ अक्षर)</label><input id="lp" type="password" autocomplete="current-password">
+ <div id="rg" hidden><label for="ln">आपका नाम</label><input id="ln" autocomplete="name"></div><br>
+ <button class="btn n" onclick="auth(0)">Login</button><br><br><button class="btn o" onclick="auth(1)">नया खाता बनाएँ</button>
+ <p class="muted">Password भूल जाएँ तो दुकान से संपर्क करें: ${esc(SET.phone)}</p></div>`}
+const MOB=/^[6-9]\d{9}$/,idv=v=>MOB.test(v)?v+'@phone.example.com':v;
 async function auth(reg){
- const e=$('#le').value.trim(),p=$('#lp').value;if(!e||p.length<8)return toast('Email और 8+ अक्षर का password डालें');
- if(reg){if($('#rg').hidden){$('#rg').hidden=false;return toast('नाम और मोबाइल भरकर दोबारा दबाएँ')}
-  const n=$('#ln').value.trim(),m=$('#lm').value.trim();if(n.length<2||!/^[6-9]\d{9}$/.test(m))return toast('नाम और सही मोबाइल भरें');
-  const r=await sb.auth.signUp({email:e,password:p,options:{data:{full_name:n,phone:m}}});if(r.error)return toast(r.error.message);
-  if(!r.data.session)return toast('Email पर आया confirmation link खोलें, फिर Login करें')}
- else{const r=await sb.auth.signInWithPassword({email:e,password:p});if(r.error)return toast('Email या password गलत है')}
- await whoami();cartV.n=cartV.n||'';go(Object.keys(cart).length?'cart':'shop')}
+ const raw=$('#le').value.trim(),p=$('#lp').value,e=idv(raw);
+ if(!raw||p.length<8)return toast('मोबाइल नंबर और 8+ अक्षर का password डालें');
+ if(reg){
+  if(!MOB.test(raw))return toast('सही 10 अंक का मोबाइल नंबर डालें');
+  if($('#rg').hidden){$('#rg').hidden=false;return toast('अपना नाम भरकर दोबारा "नया खाता बनाएँ" दबाएँ')}
+  const n=$('#ln').value.trim();if(n.length<2)return toast('अपना नाम भरें');
+  const r=await sb.auth.signUp({email:e,password:p,options:{data:{full_name:n,phone:raw}}});
+  if(r.error)return toast(/registered|exists/i.test(r.error.message)?'यह नंबर पहले से रजिस्टर है — Login करें':r.error.message);
+  if(!r.data.session)return toast('खाता बना, पर login नहीं हुआ — दुकान से संपर्क करें')}
+ else{const r=await sb.auth.signInWithPassword({email:e,password:p});if(r.error)return toast(/confirm/i.test(r.error.message)?'खाता confirm नहीं है — दुकान से संपर्क करें':'नंबर या password गलत है')}
+ await whoami();if(MOB.test(raw))cartV.p=cartV.p||raw;go(Object.keys(cart).length?'cart':'shop')}
 async function out(){await sb.auth.signOut();if(chan){sb.removeChannel(chan);chan=null}user=role=null;OR=[];go('shop')}
 
 /* ---------- Admin (staff & admin; every action is also enforced by database RLS) ---------- */

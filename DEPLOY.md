@@ -3,6 +3,7 @@
 ## 1. Database (Supabase → SQL Editor)
 - Fresh project: run `supabase/schema.sql`, then `supabase/patch-v2.sql`.
 - Already ran schema.sql: run only `supabase/patch-v2.sql` (once).
+- Then run `supabase/patch-v3-guest.sql` (guest checkout + tracking; customers need no login).
 - Sign up on the site, then make yourself admin:
   `insert into admin_users(user_id,name,role) select id,'Owner','admin' from auth.users where email='YOUR_EMAIL';`
 - Later staff: site → ⚙️ → 👥 Staff (they must register first).
@@ -27,7 +28,7 @@ Supabase → Database → Backups (daily on paid plans). On free plan, weekly: A
 
 ## 5. Test checklist
 1. Open site → no "Demo mode" notice; 16 products load.
-2. Register (name, 10-digit mobile) → login.
+2. Without logging in: add items, fill name/mobile/address, order. Save the Order ID; open 📦 → track with mobile + Order ID.
 3. Cart ₹40 → delivery ₹50; cart ₹250 → FREE. Order id appears (MD########), status "Order Placed".
 4. ⚙️ shows the order (alert appears live); change status → customer's 📦 page updates live.
 5. Staff account: can change status/stock, cannot edit price (fields disabled; DB refuses).
