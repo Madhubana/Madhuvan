@@ -72,15 +72,19 @@ table{width:100%;border-collapse:collapse}
 #toast.on{opacity:1}
 footer{text-align:center;color:var(--mut);font-size:13px;padding:20px 12px 100px;border-top:1px solid var(--line)}
 .notice{background:var(--soft);border-left:4px solid var(--or);padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px}
+.im{cursor:zoom-in}.free{color:var(--gr);font-weight:700}
+.lb{position:fixed;inset:0;background:rgba(5,10,30,.74);z-index:60;display:grid;place-items:center;padding:16px}
+.lb>div{background:var(--card);border-radius:20px;max-width:420px;width:100%;overflow:hidden;box-shadow:var(--sh);max-height:92vh;overflow-y:auto}
+.lb .big{aspect-ratio:1;background:var(--soft);display:grid;place-items:center;font-size:110px}.lb .big img{width:100%;height:100%;object-fit:contain}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div id="app"></div><div id="toast" role="status"></div>
+<div id="app"></div><div id="toast" role="status"></div><div id="lbx"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ============ CONFIGURATION: paste your own values (anon key is public by design; RLS protects data) ============ */
-const CFG={url:'YOUR_SUPABASE_URL',key:'YOUR_SUPABASE_ANON_KEY'};
+const CFG={url:'https://mobrfiwnztkxrdndvxtf.supabase.co',key:'sb_publishable_E_ET62jGqdKm3L8iKr-KnA_4_kFZUeW'};
 /* ================================================================================================================ */
 const LIVE=!CFG.url.startsWith('YOUR_'),sb=LIVE?supabase.createClient(CFG.url,CFG.key):null;
 const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -93,6 +97,13 @@ let P=[],C=[],Z=[],INV={},SET={name:'Madhuvan Dairy & Ice Cream',whatsapp:'91919
 function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',3200)}
 const step=p=>p.unit=='kg'?.5:1,unitL=p=>p.unit=='kg'?'/kg':'/pc';
 const pf=id=>P.find(p=>p.id==id);
+let LB=null;
+const FREE=()=>Number(SET.free_delivery_above==null?249:SET.free_delivery_above);
+const dc=(s,z)=>s>=FREE()?0:(z?Number(z.charge):50);
+function pv(id){const p=pf(id);if(!p)return;LB=id;const k=cart[id],img=p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}">`:(EM[p.category_id]||'🛒');
+ $('#lbx').innerHTML=`<div class="lb" onclick="if(event.target===this)pvx()"><div role="dialog" aria-modal="true" aria-label="${esc(p.name)}"><div class="big">${img}</div><div style="padding:14px"><h3>${esc(p.name)}</h3><div class="pr">${rs(p.price)} <small>${unitL(p)}</small></div><br>${!p.available?'<span class="muted">अभी उपलब्ध नहीं</span>':k?`<div class="st"><button onclick="add('${id}',-1)" aria-label="कम करें">−</button><span>${k}${p.unit=='kg'?' kg':''}</span><button onclick="add('${id}',1)" aria-label="बढ़ाएँ">+</button></div>`:`<button class="btn" onclick="add('${id}',1)">Add to cart</button>`}<br><br><button class="btn o" onclick="pvx()">बंद करें</button></div></div></div>`}
+function pvx(){LB=null;$('#lbx').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key=='Escape')pvx()});
 const sub=()=>Object.keys(cart).reduce((s,id)=>s+(pf(id)?pf(id).price*cart[id]:0),0);
 const cnt=()=>Object.keys(cart).filter(id=>pf(id)).length;
 function save(){localStorage.setItem('md_cart',JSON.stringify(cart))}
@@ -136,7 +147,7 @@ async function loadOrders(){
 
 /* ---------- Cart ---------- */
 function add(id,d){const p=pf(id);if(!p||!p.available)return;const n=Math.round(((cart[id]||0)+d*step(p))*10)/10;if(n<=0)delete cart[id];else cart[id]=Math.min(n,100);save();
- if(view=='shop'){drawGrid();bar();head()}else go('cart')}
+ if(view=='shop'){drawGrid();bar();head()}else go('cart');if(LB)pv(LB)}
 function bar(){const n=cnt();$('#cb').innerHTML=n&&view=='shop'?`<div class="cbar" onclick="go('cart')"><span>🛒 ${n} आइटम</span><b>${rs(sub())} · कार्ट देखें</b></div>`:''}
 
 /* ---------- Views ---------- */
@@ -149,7 +160,7 @@ function head(){
  <button class="ib" onclick="go('login')" aria-label="Login">${user?'👤':'Login'}</button>`}
 function theme(){const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),n=cur=='dark'?'light':'dark';d.dataset.theme=n;localStorage.md_theme=n}
 function card(p){const k=cart[p.id],img=p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" width="300" height="225">`:(EM[p.category_id]||'🛒');
- return`<div class="pc ${p.available?'':'off'}"><div class="im">${img}</div><div class="pb"><div class="pn">${esc(p.name)}</div><div class="pr">${rs(p.price)} <small>${unitL(p)}</small></div>
+ return`<div class="pc ${p.available?'':'off'}"><div class="im" role="button" tabindex="0" aria-label="फोटो बड़ी करें" onclick="pv('${p.id}')" onkeydown="if(event.key=='Enter')pv('${p.id}')">${img}</div><div class="pb"><div class="pn">${esc(p.name)}</div><div class="pr">${rs(p.price)} <small>${unitL(p)}</small></div>
  ${!p.available?'<span class="muted">अभी उपलब्ध नहीं</span>':k?`<div class="st"><button onclick="add('${p.id}',-1)" aria-label="कम करें">−</button><span>${k}${p.unit=='kg'?' kg':''}</span><button onclick="add('${p.id}',1)" aria-label="बढ़ाएँ">+</button></div>`:`<button class="btn" onclick="add('${p.id}',1)">Add to cart</button>`}</div></div>`}
 function drawGrid(){const L=P.filter(p=>(cat=='all'||p.category_id==cat)&&p.name.toLowerCase().includes(q.toLowerCase()));
  $('#grid').innerHTML=L.length?L.map(card).join(''):'<p class="muted">कोई प्रोडक्ट नहीं मिला। दूसरा नाम खोजें या कैटेगरी बदलें।</p>';
@@ -157,21 +168,21 @@ function drawGrid(){const L=P.filter(p=>(cat=='all'||p.category_id==cat)&&p.name
 function shopV(){
  return`<section class="hero"><div><h1>ताज़ा पनीर, मटर और आइसक्रीम — घर तक</h1><p>Deepnagar Market, Mirzapur · Cash on Delivery</p></div>
  <div><p style="margin:0 0 8px">आइसक्रीम ₹5 से शुरू</p><div class="ladder">${[5,10,25,30,50,60].map(n=>`<button onclick="cat='ice';q='';drawGrid();$('#grid').scrollIntoView({behavior:'smooth'})">₹${n}</button>`).join('')}</div></div></section>
- <div class="promo"><div>🚚 Mirzapur में होम डिलीवरी</div><div>💵 सिर्फ़ Cash on Delivery</div><div>🧀 रोज़ ताज़ा पनीर और मटर</div></div>
+ <div class="promo"><div>🚚 ${rs(FREE())} से ऊपर डिलीवरी फ्री · नीचे ${rs(dc(0,Z[0]))}</div><div>💵 सिर्फ़ Cash on Delivery</div><div>🧀 रोज़ ताज़ा पनीर और मटर</div></div>
  ${LIVE?'':'<div class="notice">Demo mode: Supabase जुड़ने तक ऑर्डर WhatsApp पर जाएगा।</div>'}
  <div style="margin-top:12px"><input type="search" placeholder="प्रोडक्ट खोजें…" aria-label="Search" value="${esc(q)}" oninput="q=this.value;drawGrid()"></div>
  <div class="bar" id="chips"></div><div class="grid" id="grid"></div>`}
 function cartV(){
  const ids=Object.keys(cart).filter(pf);
  if(!ids.length)return`<div class="box"><h3>कार्ट खाली है</h3><p class="muted">प्रोडक्ट चुनकर Add to cart दबाएँ।</p><button class="btn" onclick="go('shop')">प्रोडक्ट देखें</button></div>`;
- const z=Z.find(x=>x.id==cartV.z)||Z[0],ch=z?Number(z.charge):0,s=sub();
+ const z=Z.find(x=>x.id==cartV.z)||Z[0],s=sub(),ch=dc(s,z);
  return`<div class="box"><h3>आपका कार्ट</h3>${ids.map(id=>{const p=pf(id);return`<div class="row"><div><b>${esc(p.name)}</b><br><span class="muted">${rs(p.price)}${unitL(p)}</span></div><div class="st" style="width:120px;margin:0"><button onclick="add('${id}',-1)">−</button><span>${cart[id]}</span><button onclick="add('${id}',1)">+</button></div><b>${rs(p.price*cart[id])}</b></div>`}).join('')}
- <div class="row"><span>Subtotal</span><b>${rs(s)}</b></div>${LIVE?`<div class="row"><span>Delivery</span><b>${z?(ch?rs(ch):'Free'):'—'}</b></div>`:''}<div class="row"><span><b>Total</b> <span class="cod">Cash on Delivery</span></span><span class="tot">${rs(s+(LIVE?ch:0))}</span></div></div>
+ <div class="row"><span>Subtotal</span><b>${rs(s)}</b></div><div class="row"><span>Delivery</span><b class="${ch?'':'free'}">${ch?rs(ch):'FREE'}</b></div>${ch&&s<FREE()?`<p class="notice">🚚 ${rs(FREE()-s)} का सामान और जोड़ें — ${rs(FREE())} या ज़्यादा के ऑर्डर पर डिलीवरी फ्री।</p>`:''}<div class="row"><span><b>Total</b> <span class="cod">Cash on Delivery</span></span><span class="tot">${rs(s+ch)}</span></div></div>
  <div class="box"><h3>डिलीवरी की जानकारी</h3>
  <label for="cn">नाम</label><input id="cn" autocomplete="name" value="${esc(cartV.n||'')}">
  <label for="cp">मोबाइल (10 अंक)</label><input id="cp" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" value="${esc(cartV.p||'')}">
  <label for="ca">पूरा पता (मकान, गली, लैंडमार्क)</label><textarea id="ca" rows="3" autocomplete="street-address">${esc(cartV.a||'')}</textarea>
- ${LIVE?`<label for="cz">डिलीवरी एरिया</label><select id="cz" onchange="cartV.z=this.value;keep();go('cart')">${Z.map(x=>`<option value="${x.id}" ${x.id==(z&&z.id)?'selected':''}>${esc(x.name)} — ${Number(x.charge)?rs(x.charge):'Free'}${Number(x.min_order)?' (min '+rs(x.min_order)+')':''}</option>`).join('')}</select>${z&&z.instructions?`<p class="muted">${esc(z.instructions)}</p>`:''}`:''}
+ ${LIVE?`<label for="cz">डिलीवरी एरिया</label><select id="cz" onchange="cartV.z=this.value;keep();go('cart')">${Z.map(x=>`<option value="${x.id}" ${x.id==(z&&z.id)?'selected':''}>${esc(x.name)} — ${rs(FREE())}+ पर डिलीवरी फ्री, नहीं तो ${rs(x.charge)}${Number(x.min_order)?' (min '+rs(x.min_order)+')':''}</option>`).join('')}</select>${z&&z.instructions?`<p class="muted">${esc(z.instructions)}</p>`:''}`:''}
  <label for="cx">निर्देश (optional)</label><input id="cx" maxlength="300" value="${esc(cartV.x||'')}">
  <p class="notice"><b>भुगतान: Cash on Delivery।</b> सामान मिलने पर कैश दें। ऑनलाइन पेमेंट नहीं लिया जाता।</p>
  ${LIVE&&!user?'<p class="muted">ऑर्डर के लिए पहले Login / Register करें।</p><button class="btn n" onclick="go(\'login\')">Login / Register</button>':`<button class="btn g" id="pb" onclick="place()">ऑर्डर करें (COD)</button>`}</div>`}
@@ -180,7 +191,7 @@ async function place(){
  keep();const n=cartV.n.trim(),p=cartV.p.trim(),a=cartV.a.trim();
  if(n.length<2)return toast('अपना नाम लिखें');if(!/^[6-9]\d{9}$/.test(p))return toast('सही 10 अंक का मोबाइल नंबर लिखें');if(a.length<10)return toast('पूरा पता लिखें (कम से कम 10 अक्षर)');
  const items=Object.keys(cart).filter(pf).map(id=>({id,qty:cart[id]}));
- if(!LIVE){const t=`नया ऑर्डर — ${SET.name}\n`+items.map(i=>`${pf(i.id).name} × ${i.qty} = ${rs(pf(i.id).price*i.qty)}`).join('\n')+`\nकुल: ${rs(sub())} (Cash on Delivery)\nनाम: ${n}\nमोबाइल: ${p}\nपता: ${a}`;window.open('https://wa.me/'+SET.whatsapp+'?text='+encodeURIComponent(t),'_blank');return}
+ if(!LIVE){const t=`नया ऑर्डर — ${SET.name}\n`+items.map(i=>`${pf(i.id).name} × ${i.qty} = ${rs(pf(i.id).price*i.qty)}`).join('\n')+`\nDelivery: ${dc(sub())?rs(dc(sub())):'FREE'}\nकुल: ${rs(sub()+dc(sub()))} (Cash on Delivery)\nनाम: ${n}\nमोबाइल: ${p}\nपता: ${a}`;window.open('https://wa.me/'+SET.whatsapp+'?text='+encodeURIComponent(t),'_blank');return}
  const b=$('#pb');b.disabled=true;b.textContent='ऑर्डर हो रहा है…';
  const {data,error}=await sb.rpc('place_order',{p_name:n,p_phone:p,p_address:a,p_zone:(Z.find(x=>x.id==cartV.z)||Z[0]||{}).id,p_items:items,p_notes:cartV.x||null});
  if(error){b.disabled=false;b.textContent='ऑर्डर करें (COD)';return toast(error.message.replace(/^.*?:\s*/,'')||'ऑर्डर नहीं हो पाया, दोबारा कोशिश करें')}
@@ -236,16 +247,17 @@ function upImg(id,inp){const f=inp.files[0];if(!f)return;const im=new Image();im
  c.toBlob(async b=>{const path=id+'-'+Date.now()+'.webp',u=await sb.storage.from('product-images').upload(path,b,{contentType:'image/webp'});if(u.error)return toast('Upload नहीं हुआ: '+u.error.message);
   await upP(id,{image_url:sb.storage.from('product-images').getPublicUrl(path).data.publicUrl});adminProducts()},'image/webp',.82)};im.src=URL.createObjectURL(f)}
 async function adminZones(){const {data}=await sb.from('delivery_zones').select('*').order('name'),A=role=='admin';
- $('#adm').innerHTML=(A?'<button class="btn n" onclick="newZ()">+ नया एरिया</button>':'')+`<div class="box"><label>दुकान: Orders ${SET.delivery_open===false?'बंद':'चालू'}</label>${A?`<select onchange="shopOpen(this.value=='1')"><option value="1" ${SET.delivery_open!==false?'selected':''}>चालू</option><option value="0" ${SET.delivery_open===false?'selected':''}>बंद</option></select>`:''}</div>`+(data||[]).map(z=>`<div class="box"><div class="two"><div><label>एरिया</label><input value="${esc(z.name)}" ${A?'':'disabled'} onchange="upZ('${z.id}',{name:this.value})"></div><div><label>चालू</label><select ${A?'':'disabled'} onchange="upZ('${z.id}',{enabled:this.value=='1'})"><option value="1" ${z.enabled?'selected':''}>Yes</option><option value="0" ${z.enabled?'':'selected'}>No</option></select></div>
+ $('#adm').innerHTML=(A?'<button class="btn n" onclick="newZ()">+ नया एरिया</button>':'')+`<div class="box"><label>इतने ₹ या ज़्यादा के ऑर्डर पर Delivery FREE</label><input type="number" min="0" value="${FREE()}" ${A?'':'disabled'} onchange="shopSet({free_delivery_above:+this.value})"></div><div class="box"><label>दुकान: Orders ${SET.delivery_open===false?'बंद':'चालू'}</label>${A?`<select onchange="shopOpen(this.value=='1')"><option value="1" ${SET.delivery_open!==false?'selected':''}>चालू</option><option value="0" ${SET.delivery_open===false?'selected':''}>बंद</option></select>`:''}</div>`+(data||[]).map(z=>`<div class="box"><div class="two"><div><label>एरिया</label><input value="${esc(z.name)}" ${A?'':'disabled'} onchange="upZ('${z.id}',{name:this.value})"></div><div><label>चालू</label><select ${A?'':'disabled'} onchange="upZ('${z.id}',{enabled:this.value=='1'})"><option value="1" ${z.enabled?'selected':''}>Yes</option><option value="0" ${z.enabled?'':'selected'}>No</option></select></div>
  <div><label>Delivery charge ₹</label><input type="number" min="0" value="${z.charge}" ${A?'':'disabled'} onchange="upZ('${z.id}',{charge:+this.value})"></div><div><label>Minimum order ₹</label><input type="number" min="0" value="${z.min_order}" ${A?'':'disabled'} onchange="upZ('${z.id}',{min_order:+this.value})"></div></div><label>निर्देश</label><input value="${esc(z.instructions||'')}" ${A?'':'disabled'} onchange="upZ('${z.id}',{instructions:this.value})"></div>`).join('')}
 async function upZ(id,f){const {error}=await sb.from('delivery_zones').update(f).eq('id',id);toast(error?'Save नहीं हुआ':'✔ Saved')}
 async function newZ(){const n=prompt('एरिया का नाम?');if(!n)return;const {error}=await sb.from('delivery_zones').insert({name:n});if(error)return toast(error.message);adminZones()}
+async function shopSet(f){const {error}=await sb.from('shop_settings').update(f).eq('id',1);if(!error)Object.assign(SET,f);toast(error?'Save नहीं हुआ':'✔ Saved')}
 async function shopOpen(v){const {error}=await sb.from('shop_settings').update({delivery_open:v}).eq('id',1);if(!error)SET.delivery_open=v;toast(error?'Save नहीं हुआ':'✔ Saved')}
 function adminV(){if(!role)return'<div class="box"><p>यह पेज सिर्फ़ Admin / Staff के लिए है।</p></div>';
  return`<div class="tabs">${[['orders','📦 ऑर्डर'],['prod','🛒 प्रोडक्ट & स्टॉक'],['zone','🚚 डिलीवरी']].map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="tab='${t[0]}';go('admin')">${t[1]}</button>`).join('')}</div><div id="adm"></div>`}
 
 /* ---------- Router ---------- */
-async function go(v){view=v;if(v!='orders')msg='';window.scrollTo(0,0);
+async function go(v){pvx();view=v;if(v!='orders')msg='';window.scrollTo(0,0);
  $('#mn').innerHTML=v=='cart'?cartV():v=='orders'?ordersV():v=='login'?loginV():v=='admin'?adminV():shopV();
  head();bar();
  if(v=='shop')drawGrid();
