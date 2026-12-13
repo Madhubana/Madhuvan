@@ -1,0 +1,158 @@
+{
+ "shop": {
+  "name": "Madhuvan Dairy & Ice Cream",
+  "addr": "Deepnagar Market, Mirzapur - 231309",
+  "wa": "919194122727",
+  "tel": "9194122727",
+  "hours": "",
+  "area": "",
+  "map": "",
+  "review": ""
+ },
+ "items": [
+  {
+   "id": "p1",
+   "n": "Ice Cream ₹5",
+   "c": "ice",
+   "u": "pc",
+   "p": 5,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p2",
+   "n": "Ice Cream ₹10",
+   "c": "ice",
+   "u": "pc",
+   "p": 10,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p3",
+   "n": "Ice Cream ₹25",
+   "c": "ice",
+   "u": "pc",
+   "p": 25,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p4",
+   "n": "Ice Cream ₹30",
+   "c": "ice",
+   "u": "pc",
+   "p": 30,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p5",
+   "n": "Ice Cream ₹35",
+   "c": "ice",
+   "u": "pc",
+   "p": 35,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p6",
+   "n": "Ice Cream ₹50",
+   "c": "ice",
+   "u": "pc",
+   "p": 50,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p7",
+   "n": "Ice Cream ₹60",
+   "c": "ice",
+   "u": "pc",
+   "p": 60,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p8",
+   "n": "Family Pack Ice Cream",
+   "c": "ice",
+   "u": "pc",
+   "p": 550,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p9",
+   "n": "Fresh Matar",
+   "c": "dairy",
+   "u": "kg",
+   "p": 120,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p10",
+   "n": "Fresh Paneer",
+   "c": "dairy",
+   "u": "kg",
+   "p": 340,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p11",
+   "n": "Packaged Water ₹10",
+   "c": "water",
+   "u": "pc",
+   "p": 10,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p12",
+   "n": "Packaged Water ₹20",
+   "c": "water",
+   "u": "pc",
+   "p": 20,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p13",
+   "n": "Packaged Water ₹30",
+   "c": "water",
+   "u": "pc",
+   "p": 30,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p14",
+   "n": "Cold Drink ₹20",
+   "c": "drink",
+   "u": "pc",
+   "p": 20,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p15",
+   "n": "Cold Drink ₹85",
+   "c": "drink",
+   "u": "pc",
+   "p": 85,
+   "on": 1,
+   "img": ""
+  },
+  {
+   "id": "p16",
+   "n": "Chai",
+   "c": "drink",
+   "u": "pc",
+   "p": 10,
+   "on": 1,
+   "img": ""
+  }
+ ]
+}
