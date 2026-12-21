@@ -76,6 +76,8 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:20px 12px 100px
 .lb{position:fixed;inset:0;background:rgba(5,10,30,.74);z-index:60;display:grid;place-items:center;padding:16px}
 .lb>div{background:var(--card);border-radius:20px;max-width:420px;width:100%;overflow:hidden;box-shadow:var(--sh);max-height:92vh;overflow-y:auto}
 .lb .big{aspect-ratio:1;background:var(--soft);display:grid;place-items:center;font-size:110px}.lb .big img{width:100%;height:100%;object-fit:contain}
+#dd{position:absolute;right:0;top:48px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);min-width:220px;z-index:40;overflow:hidden}
+#dd[hidden]{display:none}#dd button,#dd a{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:13px 15px;font:inherit;text-decoration:none}#dd>*:hover{background:var(--soft)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -97,7 +99,7 @@ let P=[],C=[],Z=[],INV={},SET={name:'Madhuvan Dairy & Ice Cream',whatsapp:'91919
 function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(toast.t);toast.t=setTimeout(()=>e.className='',5500)}
 const step=p=>p.unit=='kg'?.5:1,unitL=p=>p.unit=='kg'?'/kg':'/pc';
 const pf=id=>P.find(p=>p.id==id);
-let LB=null;
+let LB=null,AD=[];
 const FREE=()=>Number(SET.free_delivery_above==null?249:SET.free_delivery_above);
 const dc=(s,z)=>s>=FREE()?0:(z?Number(z.charge):50);
 function pv(id){const p=pf(id);if(!p)return;LB=id;const k=cart[id],img=p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}">`:(EM[p.category_id]||'🛒');
@@ -111,8 +113,8 @@ function save(){localStorage.setItem('md_cart',JSON.stringify(cart))}
 /* ---------- Data ---------- */
 async function load(){
  if(LIVE){
-  const [c,p,z,s]=await Promise.all([sb.from('categories').select('*').eq('active',true).order('sort'),sb.from('products').select('*').order('sort'),sb.from('delivery_zones').select('*').eq('enabled',true),sb.from('shop_settings').select('*').eq('id',1).maybeSingle()]);
-  C=c.data||[];P=p.data||[];Z=z.data||[];if(s.data)SET=Object.assign(SET,s.data);
+  const [c,p,z,s,a]=await Promise.all([sb.from('categories').select('*').eq('active',true).order('sort'),sb.from('products').select('*').order('sort'),sb.from('delivery_zones').select('*').eq('enabled',true),sb.from('shop_settings').select('*').eq('id',1).maybeSingle(),sb.from('ads').select('*').eq('active',true).order('sort')]);
+  AD=(a&&a.data)||[];C=c.data||[];P=p.data||[];Z=z.data||[];if(s.data)SET=Object.assign(SET,s.data);
   if(c.error||p.error)toast('डेटा लोड नहीं हुआ — थोड़ी देर बाद कोशिश करें')
  }else{
   try{const d=await (await fetch('products.json?'+Date.now())).json();
@@ -131,7 +133,7 @@ function subscribe(){
  if(chan||!LIVE)return;
  chan=sb.channel('live').on('postgres_changes',{event:'*',schema:'public',table:'orders'},pl=>{
   const o=pl.new;if(!o)return;
-  if(role&&pl.eventType=='INSERT'){toast('🔔 नया ऑर्डर '+o.id+' — '+rs(o.total));pend++}
+  if(role&&pl.eventType=='INSERT'){toast('🔔 नया ऑर्डर '+o.id+' — '+rs(o.total));pend++;alertOrder(o)}
   else if(!role&&o.user_id==user.id)toast('📦 '+o.id+': '+HI[o.status]);
   if(view=='orders'||view=='admin')loadOrders()
  }).subscribe()
@@ -153,11 +155,12 @@ function bar(){const n=cnt();$('#cb').innerHTML=n&&view=='shop'?`<div class="cba
 /* ---------- Views ---------- */
 function head(){
  $('#hd').innerHTML=`<div class="brand" onclick="go('shop')"><img src="logo.jpg" alt="Madhuvan logo"><span>Madhuvan<small>DAIRY &amp; ICE CREAM</small></span></div>
- <button class="ib" onclick="theme()" aria-label="Dark / Light mode">🌓</button>
- <button class="ib" onclick="go('orders')" aria-label="मेरे ऑर्डर">📦</button>
- ${role?`<button class="ib" onclick="go('admin')" aria-label="Admin">⚙️${pend?`<b>${pend}</b>`:''}</button>`:''}
+ <button class="ib" onclick="go('offers')" aria-label="ऑफ़र">🎁</button>
  <button class="ib" onclick="go('cart')" aria-label="कार्ट">🛒${cnt()?`<b>${cnt()}</b>`:''}</button>
- <button class="ib" onclick="go('login')" aria-label="Login">${user?'👤':'Login'}</button>`}
+ <div style="position:relative"><button class="ib" onclick="mnu(event)" aria-label="Menu" aria-haspopup="true">⋮${role&&pend?`<b>${pend}</b>`:''}</button>
+ <div id="dd" hidden><button onclick="go('orders')">📦 मेरे ऑर्डर / ट्रैक करें</button>${role?`<button onclick="go('admin')">⚙️ Admin${pend?` (${pend} नए)`:''}</button>`:''}<button onclick="theme()">🌓 Dark / Light</button><button onclick="go('login')">${user?'👤 Account / Logout':'🔑 Login'}</button><a href="tel:${esc(SET.phone)}">📞 दुकान को कॉल करें</a></div></div>`}
+function mnu(e){e.stopPropagation();const d=$('#dd');d.hidden=!d.hidden}
+document.addEventListener('click',()=>{const d=$('#dd');if(d)d.hidden=true});
 function theme(){const d=document.documentElement,cur=d.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),n=cur=='dark'?'light':'dark';d.dataset.theme=n;localStorage.md_theme=n}
 function card(p){const k=cart[p.id],img=p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" width="300" height="225">`:(EM[p.category_id]||'🛒');
  return`<div class="pc ${p.available?'':'off'}"><div class="im" role="button" tabindex="0" aria-label="फोटो बड़ी करें" onclick="pv('${p.id}')" onkeydown="if(event.key=='Enter')pv('${p.id}')">${img}</div><div class="pb"><div class="pn">${esc(p.name)}</div><div class="pr">${rs(p.price)} <small>${unitL(p)}</small></div>
@@ -169,6 +172,7 @@ function shopV(){
  return`<section class="hero"><div><h1>ताज़ा पनीर, मटर और आइसक्रीम — घर तक</h1><p>Deepnagar Market, Mirzapur · Cash on Delivery</p></div>
  <div><p style="margin:0 0 8px">आइसक्रीम ₹5 से शुरू</p><div class="ladder">${[5,10,25,30,50,60].map(n=>`<button onclick="cat='ice';q='';drawGrid();$('#grid').scrollIntoView({behavior:'smooth'})">₹${n}</button>`).join('')}</div></div></section>
  <div class="promo"><div>🚚 ${rs(FREE())} से ऊपर डिलीवरी फ्री · नीचे ${rs(dc(0,Z[0]))}</div><div>💵 सिर्फ़ Cash on Delivery</div><div>🧀 रोज़ ताज़ा पनीर और मटर</div></div>
+ ${AD.length?`<div class="promo">${AD.map(a=>`<div style="cursor:pointer" onclick="go('offers')"><b>🎁 ${esc(a.title)}</b></div>`).join('')}</div>`:''}
  ${LIVE?'':'<div class="notice">Demo mode: Supabase जुड़ने तक ऑर्डर WhatsApp पर जाएगा।</div>'}
  <div style="margin-top:12px"><input type="search" placeholder="प्रोडक्ट खोजें…" aria-label="Search" value="${esc(q)}" oninput="q=this.value;drawGrid()"></div>
  <div class="bar" id="chips"></div><div class="grid" id="grid"></div>`}
@@ -236,7 +240,7 @@ async function out(){await sb.auth.signOut();if(chan){sb.removeChannel(chan);cha
 const sum=(f)=>OR.filter(o=>o.status!='Cancelled'&&f(new Date(o.created_at))).reduce((s,o)=>s+Number(o.total),0);
 function adminOrders(){
  const t=new Date(),d0=new Date(t.getFullYear(),t.getMonth(),t.getDate()),w=new Date(d0-6*864e5),m=new Date(t.getFullYear(),t.getMonth(),1);
- return`<div class="box"><div class="two"><div>आज<br><span class="tot">${rs(sum(d=>d>=d0))}</span></div><div>7 दिन<br><span class="tot">${rs(sum(d=>d>=w))}</span></div><div>इस महीने<br><span class="tot">${rs(sum(d=>d>=m))}</span></div><div>Pending<br><span class="tot">${pend}</span></div></div><br><button class="btn o" onclick="csv()">CSV export</button></div>`+
+ return`<div class="box"><div class="two"><div>आज<br><span class="tot">${rs(sum(d=>d>=d0))}</span></div><div>7 दिन<br><span class="tot">${rs(sum(d=>d>=w))}</span></div><div>इस महीने<br><span class="tot">${rs(sum(d=>d>=m))}</span></div><div>Pending<br><span class="tot">${pend}</span></div></div><br><button class="btn n" onclick="notifOn()">🔔 नए ऑर्डर की आवाज़ / Notification चालू करें</button><br><br><button class="btn o" onclick="csv()">CSV export</button></div>`+
  (OR.length?OR.map(o=>`<div class="box"><div class="row"><b>${esc(o.id)} · ${esc(o.name)}</b><span class="tot">${rs(o.total)}</span></div><p class="muted">${(o.order_items||[]).map(i=>esc(i.name)+' × '+i.qty).join('<br>')}</p><p class="muted">📍 ${esc(o.address)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · ${new Date(o.created_at).toLocaleString('hi-IN')}${o.notes?'<br>📝 '+esc(o.notes):''}</p>
  <select aria-label="Status" onchange="setSt('${o.id}',this.value)">${ST.map(s=>`<option ${s==o.status?'selected':''}>${s}</option>`).join('')}</select></div>`).join(''):'<div class="box"><p class="muted">अभी कोई ऑर्डर नहीं।</p></div>')}
 async function setSt(id,s){const {error}=await sb.from('orders').update({status:s}).eq('id',id);toast(error?'Update नहीं हुआ: '+error.message:'✔ '+s);loadOrders()}
@@ -269,19 +273,36 @@ async function adminStaff(){const {data}=await sb.rpc('list_staff');
  $('#adm').innerHTML=`<div class="box"><h3>Staff / Admin जोड़ें</h3><p class="muted">पहले उस व्यक्ति को साइट पर Register करना होगा।</p><label for="se">Email</label><input id="se" type="email"><label for="sr">Role</label><select id="sr"><option value="staff">Staff (ऑर्डर और स्टॉक)</option><option value="admin">Admin (पूरा access)</option></select><br><br><button class="btn n" onclick="addStaff()">जोड़ें</button></div>`+(data||[]).map(s=>`<div class="box"><div class="row"><span>${esc(s.email)}<br><span class="muted">${esc(s.role)}${s.active?'':' · बंद'}</span></span>${s.user_id==user.id?'':`<button class="btn o" style="width:auto" onclick="staffOn('${s.user_id}',${!s.active})">${s.active?'बंद करें':'चालू करें'}</button>`}</div></div>`).join('')}
 async function addStaff(){const {error}=await sb.rpc('add_staff',{p_email:$('#se').value,p_role:$('#sr').value});toast(error?error.message:'✔ जोड़ा गया');if(!error)adminStaff()}
 async function staffOn(id,v){const {error}=await sb.rpc('set_staff_active',{p_user:id,p_active:v});toast(error?error.message:'✔ Saved');adminStaff()}
+function notify(t,b){if(!('Notification' in window)||Notification.permission!='granted')return;const o={body:b,icon:'logo.jpg',tag:'md-order'};
+ if(navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(t,o)).catch(()=>{try{new Notification(t,o)}catch(e){}});else try{new Notification(t,o)}catch(e){}}
+function ding(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(c.currentTime+.6)}catch(e){}}
+function alertOrder(o){ding();notify('🔔 नया ऑर्डर '+o.id,o.name+' · '+rs(o.total))}
+function notifOn(){ding();if(!('Notification' in window))return toast('यह ब्राउज़र Notification नहीं देता');Notification.requestPermission().then(p=>{toast(p=='granted'?'🔔 चालू — admin पेज खुला रखें':'Notification की अनुमति नहीं मिली');if(p=='granted')notify('Madhuvan','Notification चालू हो गया')})}
+/* ---- Offers / advertisement page ---- */
+async function reloadAds(){const r=await sb.from('ads').select('*').eq('active',true).order('sort');AD=r.data||[]}
+function offersV(){return`<h2 style="margin-top:14px">🎁 ऑफ़र और ख़बरें</h2>`+(AD.length?AD.map(a=>`<div class="box">${a.image_url?`<img src="${esc(a.image_url)}" alt="${esc(a.title)}" loading="lazy" style="width:100%;border-radius:12px;margin-bottom:8px">`:''}<h3>${esc(a.title)}</h3><p>${esc(a.body||'')}</p></div>`).join(''):'<div class="box"><p class="muted">अभी कोई ऑफ़र नहीं है। जल्द ही नए ऑफ़र यहाँ दिखेंगे।</p></div>')+`<br><button class="btn" onclick="go('shop')">प्रोडक्ट देखें और ऑर्डर करें</button>`}
+async function adminAds(){const {data,error}=await sb.from('ads').select('*').order('sort').order('created_at',{ascending:false});
+ $('#adm').innerHTML=(error?'<div class="notice">ऑफ़र की टेबल नहीं मिली — ads वाली SQL चलाएँ।</div>':'')+'<button class="btn n" onclick="newAd()">+ नया ऑफ़र / विज्ञापन</button>'+(data||[]).map(a=>`<div class="box">${a.image_url?`<img src="${esc(a.image_url)}" alt="" style="width:100%;border-radius:12px">`:''}<label>शीर्षक</label><input value="${esc(a.title)}" onchange="upAd('${a.id}',{title:this.value})"><label>विवरण</label><textarea rows="2" onchange="upAd('${a.id}',{body:this.value})">${esc(a.body||'')}</textarea>
+ <div class="two"><div><label>दिखाएँ</label><select onchange="upAd('${a.id}',{active:this.value=='1'})"><option value="1" ${a.active?'selected':''}>Yes</option><option value="0" ${a.active?'':'selected'}>No</option></select></div><div><label>फोटो</label><input type="file" accept="image/*" onchange="adImg('${a.id}',this)"></div></div><br><button class="btn o" onclick="delAd('${a.id}')">हटाएँ</button></div>`).join('')}
+async function upAd(id,f){const {error}=await sb.from('ads').update(f).eq('id',id);toast(error?'Save नहीं हुआ':'✔ Saved');if(!error)reloadAds()}
+async function newAd(){const t=prompt('ऑफ़र का शीर्षक? (जैसे: ₹249 पर Free Delivery)');if(!t)return;const {error}=await sb.from('ads').insert({title:t});if(error)return toast(error.message);await reloadAds();adminAds()}
+async function delAd(id){if(!confirm('यह ऑफ़र हटाएँ?'))return;const {error}=await sb.from('ads').delete().eq('id',id);if(error)return toast(error.message);await reloadAds();adminAds()}
+function adImg(id,inp){const f=inp.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ c.toBlob(async b=>{const path='ad-'+id+'-'+Date.now()+'.webp',u=await sb.storage.from('product-images').upload(path,b,{contentType:'image/webp'});if(u.error)return toast('Upload नहीं हुआ: '+u.error.message);await upAd(id,{image_url:sb.storage.from('product-images').getPublicUrl(path).data.publicUrl});adminAds()},'image/webp',.82)};im.src=URL.createObjectURL(f)}
 function adminV(){if(!role)return'<div class="box"><p>यह पेज सिर्फ़ Admin / Staff के लिए है।</p></div>';
- return`<div class="tabs">${[['orders','📦 ऑर्डर'],['prod','🛒 प्रोडक्ट & स्टॉक'],['zone','🚚 डिलीवरी']].concat(role=='admin'?[['staff','👥 Staff']]:[]).map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="tab='${t[0]}';go('admin')">${t[1]}</button>`).join('')}</div><div id="adm"></div>`}
+ return`<div class="tabs">${[['orders','📦 ऑर्डर'],['prod','🛒 प्रोडक्ट & स्टॉक'],['zone','🚚 डिलीवरी']].concat(role=='admin'?[['staff','👥 Staff'],['ads','📢 ऑफ़र']]:[]).map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="tab='${t[0]}';go('admin')">${t[1]}</button>`).join('')}</div><div id="adm"></div>`}
 
 /* ---------- Router ---------- */
 async function go(v){pvx();view=v;if(v!='orders')msg='';window.scrollTo(0,0);
- $('#mn').innerHTML=v=='cart'?cartV():v=='orders'?ordersV():v=='login'?loginV():v=='admin'?adminV():shopV();
+ $('#mn').innerHTML=v=='cart'?cartV():v=='orders'?ordersV():v=='login'?loginV():v=='admin'?adminV():v=='offers'?offersV():shopV();
  head();bar();
  if(v=='shop')drawGrid();
  if(v=='orders'||v=='admin'){await loadOrders()}
- if(v=='admin'&&role){if(tab=='orders')$('#adm').innerHTML=adminOrders();else if(tab=='prod')adminProducts();else if(tab=='zone')adminZones();else adminStaff()}}
+ if(v=='admin'&&role){if(tab=='orders')$('#adm').innerHTML=adminOrders();else if(tab=='prod')adminProducts();else if(tab=='zone')adminZones();else if(tab=='ads')adminAds();else adminStaff()}}
 (async()=>{
  const t=localStorage.md_theme;if(t)document.documentElement.dataset.theme=t;
  $('#app').innerHTML='<header id="hd"></header><main id="mn"></main><div id="cb"></div><footer id="ft"></footer>';
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
  await Promise.all([load(),whoami()]);
  $('#ft').innerHTML=`<b>${esc(SET.name)}</b><br>${esc(SET.address)}<br>📞 <a href="tel:${esc(SET.phone)}">${esc(SET.phone)}</a> · <a href="https://wa.me/${esc(SET.whatsapp)}">WhatsApp</a><br><span class="muted">भुगतान: सिर्फ़ Cash on Delivery</span>`;
  go('shop');
